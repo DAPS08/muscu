@@ -47,7 +47,7 @@ function dayKey(s) { return String(s || '').toLowerCase().normalize('NFD').repla
 const DAYS = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
 const DAY_NAMES = { lun: 'Lundi', mar: 'Mardi', mer: 'Mercredi', jeu: 'Jeudi', ven: 'Vendredi', sam: 'Samedi', dim: 'Dimanche' };
 const GROUPES = ['Pectoraux', 'Dos', 'Épaules', 'Biceps', 'Triceps', 'Quadriceps', 'Ischios', 'Fessiers', 'Mollets', 'Abdos', 'Autre'];
-const VERSION = '1.14.0', VERSION_DATE = '29/11/2026';
+const VERSION = '1.15.0', VERSION_DATE = '29/11/2026';
 const GROUP_COLORS = { 'Pectoraux': '#ef6f6c', 'Dos': '#5b9dff', 'Épaules': '#f5a35b', 'Biceps': '#3ddc97', 'Triceps': '#b18cff', 'Quadriceps': '#4fd1d9', 'Ischios': '#e4c44f', 'Fessiers': '#ff8fc2', 'Mollets': '#8fbf5b', 'Abdos': '#a8b3c7', 'Autre': '#7d8596' };
 function gcolor(g) { return GROUP_COLORS[g] || GROUP_COLORS['Autre']; }
 const THEMES = [['vert', 'Vert', '#3ddc97'], ['bleu', 'Bleu', '#5b9dff'], ['orange', 'Orange', '#ffa24d'], ['violet', 'Violet', '#b18cff'], ['rose', 'Rose', '#ff7eb6'], ['jaune', 'Jaune', '#f2cf4a']];
@@ -1433,6 +1433,11 @@ function renderSession() {
   const list = h('div', { id: 'cards' });
   A.exercises.forEach(function (id) { list.append(card(id)); });
   root.append(list);
+  if ((A.skips || []).length) {
+    const sb = h('div', { class: 'skipped' }, h('div', { class: 'small muted', text: 'Passés dans cette séance' }));
+    A.skips.forEach(function (k, i) { sb.append(h('div', { class: 'skrow' }, h('span', { class: 'grow', text: exName(k.ex) + ' · ' + k.reason.toLowerCase() + (k.sub ? ' → ' + exName(k.sub) : '') }), h('button', { class: 'btn small ghost', text: '↩ Remettre', onclick: function () { unskip(i); } }))); });
+    root.append(sb);
+  }
   root.append(h('div', { class: 'row' },
     h('button', { class: 'btn ghost grow', text: 'Ajouter exos', onclick: addExercisePicker }),
     h('button', { class: 'btn ghost grow', text: 'Accueil', onclick: function () { go('home'); } })));
@@ -1536,6 +1541,7 @@ function card(exId) {
   if (sets.length && !isTest && !isDrop) sub.append(h('button', { class: 'btn small ghost', text: '⇄ Superset', onclick: function () { startSuperset(exId); } }));
   if (isDrop || isTest) sub.append(h('button', { class: 'btn small ghost', text: 'Annuler', onclick: function () { delete S.drafts[exId]; replaceCard(exId); } }));
   if (!isTest) sub.append(h('button', { class: 'btn small ghost', text: '1RM', onclick: function () { startTest(exId); } }));
+  if (!sets.length) sub.append(h('button', { class: 'btn small ghost', text: '⤼ Passer', onclick: function () { openSkip(exId); } }));
   if (!S.active.past) sub.append(h('button', { class: 'btn small ghost', text: '⏱ Repos', onclick: function () { startRest(exId); } }));
   el.append(sub);
   return el;
@@ -1609,28 +1615,17 @@ function removeEx(exId) {
 function startSuperset(exId) {
   const A = S.active, mine = A.sets.filter(function (x) { return x.ex === exId; }), l = mine[mine.length - 1];
   if (!l) return;
-  const search = h('input', { type: 'text', placeholder: 'Rechercher un exercice' });
-  const list = h('div', { class: 'list exl' });
-  function fill() {
-    list.innerHTML = '';
-    const q = norm(search.value);
-    pickerGroups(list, exList().filter(function (e) { return e.id !== exId && (!q || norm(e.nom).indexOf(q) >= 0); }), function (e) {
-      closeModal();
-      A.exercises = A.exercises.filter(function (x) { return x !== e.id; });
-      A.exercises.splice(A.exercises.indexOf(exId) + 1, 0, e.id);
-      A.restStart = null;
-      const d = prefill(e.id);
-      d.groupe = 'ss_' + l.id;
-      d.hint = '⇄ Superset avec ' + exName(exId) + ' : enchaîne sans repos, puis reviens à ' + exName(exId) + '.';
-      S.drafts[e.id] = d;
-      persistActive(); redrawCards(); tick();
-      const c = $('card-' + e.id); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-    if (!list.children.length) list.append(h('p', { class: 'muted', text: 'Aucun exercice.' }));
-  }
-  search.addEventListener('input', fill); fill();
-  openModal(h('div', {}, h('h2', { text: 'Superset avec ' + exName(exId) }),
-    h('p', { class: 'small muted', text: 'Choisis l\'exercice à enchaîner juste après. Sa série compte pour son propre exercice.' }), search, list));
+  pickExercise('Superset avec ' + exName(exId), 'Choisis l\'exercice à enchaîner juste après. Sa série compte pour son propre exercice.', function (e) { return e.id !== exId; }, function (e) {
+    A.exercises = A.exercises.filter(function (x) { return x !== e.id; });
+    A.exercises.splice(A.exercises.indexOf(exId) + 1, 0, e.id);
+    A.restStart = null;
+    const d = prefill(e.id);
+    d.groupe = 'ss_' + l.id;
+    d.hint = '⇄ Superset avec ' + exName(exId) + ' : enchaîne sans repos, puis reviens à ' + exName(exId) + '.';
+    S.drafts[e.id] = d;
+    persistActive(); redrawCards(); tick();
+    const c = $('card-' + e.id); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 }
 function startTest(exId) {
   const b = S.data.history.best[exId];
@@ -1665,21 +1660,74 @@ function pickerGroups(list, rows, onPick) {
       h('span', {}, exLabel(e.nom)), e.principal === 'oui' ? h('span', { class: 'small', style: 'color:var(--warn)', text: '★' }) : null));
   });
 }
-function addExercisePicker() {
-  const A = S.active;
+/* Selecteur d'exercice reutilisable : recherche + creation d'un nouvel exercice sans quitter la seance */
+function pickExercise(title, intro, filter, onPick) {
   const search = h('input', { type: 'text', placeholder: 'Rechercher un exercice' });
   const list = h('div', { class: 'list exl' });
   function fill() {
     list.innerHTML = '';
     const q = norm(search.value);
-    pickerGroups(list, exList().filter(function (e) { return A.exercises.indexOf(e.id) < 0 && (!q || norm(e.nom).indexOf(q) >= 0); }), function (e) {
-      A.exercises.push(e.id); persistActive(); closeModal();
-      $('cards').append(card(e.id)); toast(e.nom + ' ajouté');
-    });
-    if (!list.children.length) list.append(h('p', { class: 'muted', text: 'Aucun exercice. Crée-en dans ⚙ › Exercices.' }));
+    pickerGroups(list, exList().filter(function (e) { return filter(e) && (!q || norm(e.nom).indexOf(q) >= 0); }), function (e) { closeModal(); onPick(e); });
+    if (!list.children.length) list.append(h('p', { class: 'muted', text: 'Aucun exercice trouvé.' }));
   }
   search.addEventListener('input', fill); fill();
-  openModal(h('div', {}, h('h2', { text: 'Ajouter un exercice' }), search, list));
+  openModal(h('div', {}, h('h2', { text: title }), intro ? h('p', { class: 'small muted', text: intro }) : null,
+    h('div', { class: 'row', style: 'margin-bottom:8px' }, h('div', { class: 'grow' }, search),
+      h('button', { class: 'btn ghost', text: '+ Nouveau', onclick: function () { exerciseForm(null, function (row) { onPick(row); }); } })),
+    list));
+}
+function addExercisePicker() {
+  const A = S.active;
+  pickExercise('Ajouter un exercice', '', function (e) { return A.exercises.indexOf(e.id) < 0; }, function (e) {
+    A.exercises.push(e.id); persistActive();
+    const c = card(e.id); $('cards').append(c); toast(e.nom + ' ajouté');
+    if (c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
+/* Passer ou remplacer un exercice, avec la raison (notee dans le commentaire de la seance) */
+const SKIP_REASONS = ['Machine indisponible', 'Variante à la place', 'Douleur / blessure', 'Pas en forme', 'Manque de temps', 'Autre'];
+function openSkip(exId) {
+  const A = S.active;
+  const box = h('div', {}, h('h2', { text: 'Passer « ' + exName(exId) + ' »' }), h('p', { class: 'small muted', text: 'Pourquoi ? (noté dans le commentaire de la séance, sans fausser tes stats)' }));
+  const list = h('div', { class: 'list' });
+  SKIP_REASONS.forEach(function (r) { list.append(h('div', { class: 'item', onclick: function () { skipStep2(exId, r); } }, h('span', { text: r }), h('span', { class: 'muted', text: '›' }))); });
+  box.append(list, h('div', { class: 'row' }, h('button', { class: 'btn ghost grow', text: 'Annuler', onclick: closeModal })));
+  openModal(box);
+}
+function skipStep2(exId, reason) {
+  const A = S.active, inj = reason === 'Douleur / blessure';
+  const evChk = h('input', { type: 'checkbox', checked: true });
+  const box = h('div', {}, h('h2', { text: reason }), h('p', { class: 'muted', text: 'Remplacer « ' + exName(exId) + ' » par un autre exercice, ou simplement le passer ?' }));
+  if (inj) box.append(h('label', { class: 'field inline' }, evChk, h('span', { text: 'Noter une blessure aujourd\'hui (suspend les alertes de stagnation)' })));
+  function done(sub) {
+    const i = A.exercises.indexOf(exId);
+    (A.skips = A.skips || []).push({ ex: exId, reason: reason, sub: sub ? sub.id : '', at: i });
+    if (inj && evChk.checked) {
+      const ev = { id: uid(), debut: todayStr(), fin: todayStr(), type: 'Blessure', note: 'Exercice passé : ' + exName(exId) };
+      enqueue({ action: 'append', table: 'journal', rows: [ev] });
+      S.data.events = (S.data.events || []).concat([ev]); LS.set('data', S.data);
+    }
+    if (sub && A.exercises.indexOf(sub.id) < 0) A.exercises.splice(i, 1, sub.id); else A.exercises = A.exercises.filter(function (x) { return x !== exId; });
+    delete S.drafts[exId];
+    persistActive(); closeModal(); render(); toast(sub ? exName(exId) + ' → ' + sub.nom : exName(exId) + ' passé');
+  }
+  box.append(
+    h('div', { class: 'row' },
+      h('button', { class: 'btn primary grow', text: 'Choisir un remplaçant', onclick: function () {
+        closeModal(); pickExercise('Remplacer ' + exName(exId), 'Choisis l\'exercice à faire à la place.', function (e) { return e.id !== exId; }, done);
+      } })),
+    h('div', { class: 'row' }, h('button', { class: 'btn ghost grow', text: 'Passer sans remplacer', onclick: function () { done(null); } }),
+      h('button', { class: 'btn ghost grow', text: 'Annuler', onclick: closeModal })));
+  openModal(box);
+}
+function unskip(k) {
+  const A = S.active, sk = (A.skips || [])[k]; if (!sk) return;
+  A.skips.splice(k, 1);
+  if (A.exercises.indexOf(sk.ex) < 0) A.exercises.splice(Math.min(sk.at, A.exercises.length), 0, sk.ex);
+  persistActive(); render();
+}
+function skipNote(A) {
+  return (A.skips || []).map(function (k) { return 'Passé : ' + exName(k.ex) + ' (' + k.reason.toLowerCase() + (k.sub ? ' → ' + exName(k.sub) : '') + ')'; }).join(' · ');
 }
 
 /* ------------------------------------------------------------------ */
@@ -1791,6 +1839,7 @@ function openFinish() {
 }
 function finishSession(endIso, note) {
   const A = S.active;
+  const sn = skipNote(A); if (sn) note = (note ? note + ' · ' : '') + sn;
   const dur = Math.max(1, Math.round((Date.parse(endIso) - Date.parse(A.start)) / 60000));
   S.data.sessions = (S.data.sessions || []).filter(function (x) { return x.id !== A.id; });
   S.data.sessions.push({ id: A.id, modele: A.modele, debut: A.start, fin: endIso, duree: dur, note: note || '' });
@@ -1962,7 +2011,7 @@ function tabExercises() {
     } })));
   return wrap;
 }
-function exerciseForm(ex) {
+function exerciseForm(ex, onSaved) {
   const isNew = !ex;
   ex = ex || { id: '', nom: '', groupe: 'Pectoraux', type: 'charge', principal: 'non', repos: '', pas: '', pile: '' };
   const nom = h('input', { type: 'text', value: ex.nom });
@@ -1986,7 +2035,8 @@ function exerciseForm(ex) {
         const list = S.data.config.exercices;
         const i = list.findIndex(function (x) { return x.id === row.id; });
         if (i >= 0) list[i] = row; else list.push(row);
-        saveConfig('exercices'); closeModal(); render();
+        saveConfig('exercices'); closeModal();
+        if (onSaved) onSaved(row); else render();
       } }))));
 }
 
