@@ -47,7 +47,7 @@ function dayKey(s) { return String(s || '').toLowerCase().normalize('NFD').repla
 const DAYS = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
 const DAY_NAMES = { lun: 'Lundi', mar: 'Mardi', mer: 'Mercredi', jeu: 'Jeudi', ven: 'Vendredi', sam: 'Samedi', dim: 'Dimanche' };
 const GROUPES = ['Pectoraux', 'Dos', 'Épaules', 'Biceps', 'Triceps', 'Quadriceps', 'Ischios', 'Fessiers', 'Mollets', 'Abdos', 'Autre'];
-const VERSION = '1.15.0', VERSION_DATE = '29/11/2026';
+const VERSION = '1.16.0', VERSION_DATE = '29/11/2026';
 const GROUP_COLORS = { 'Pectoraux': '#ef6f6c', 'Dos': '#5b9dff', 'Épaules': '#f5a35b', 'Biceps': '#3ddc97', 'Triceps': '#b18cff', 'Quadriceps': '#4fd1d9', 'Ischios': '#e4c44f', 'Fessiers': '#ff8fc2', 'Mollets': '#8fbf5b', 'Abdos': '#a8b3c7', 'Autre': '#7d8596' };
 function gcolor(g) { return GROUP_COLORS[g] || GROUP_COLORS['Autre']; }
 const THEMES = [['vert', 'Vert', '#3ddc97'], ['bleu', 'Bleu', '#5b9dff'], ['orange', 'Orange', '#ffa24d'], ['violet', 'Violet', '#b18cff'], ['rose', 'Rose', '#ff7eb6'], ['jaune', 'Jaune', '#f2cf4a']];
@@ -1483,7 +1483,7 @@ function card(exId) {
   const sets = A.sets.filter(function (s) { return s.ex === exId; });
   const d = getDraft(exId);
   const el = h('div', { class: 'card gc', id: 'card-' + exId, style: '--gc:' + gcolor(ex.groupe) });
-  if (ex.groupe) el.append(h('div', { class: 'gtag' }, h('span', { class: 'gdot' }), h('span', { text: ex.groupe })));
+  if (ex.groupe) el.append(h('div', { class: 'gtag' }, muscleIcon(ex.groupe) || h('span', { class: 'gdot' }), h('span', { text: ex.groupe })));
   const ai = A.exercises.indexOf(exId);
   el.append(h('div', { class: 'ctools' },
     ai > 0 ? h('button', { class: 'ct', title: 'Monter', text: '▲', onclick: function () { moveEx(exId, -1); } }) : null,
@@ -1650,6 +1650,19 @@ function editSetNote(s) {
   replaceCard(s.ex);
 }
 /* Liste d'exercices avec un titre colore par groupe musculaire (selecteurs) */
+/* Pictogrammes de groupes musculaires (corps stylise, muscle en couleur) */
+const MICONS = {"sil":{"F":"M88,3L82,5L77,10L75,14L75,24L73,26L74,34L77,38L77,50L65,55L56,61L45,63L38,69L35,74L33,80L34,88L29,96L27,112L22,124L20,142L21,163L20,189L24,198L35,207L36,201L33,197L32,188L35,187L38,193L40,195L42,195L43,192L39,179L33,172L33,166L43,143L44,125L51,113L53,113L61,124L60,143L62,147L53,180L49,208L50,225L55,244L55,254L51,268L49,283L56,327L55,332L42,346L42,348L44,350L55,352L70,343L69,316L78,286L75,261L80,247L83,230L91,202L92,202L100,231L103,249L108,261L105,284L114,316L113,342L115,345L119,346L122,350L129,352L139,350L141,346L132,338L128,332L127,328L134,286L133,274L128,255L128,242L134,223L134,210L130,180L126,168L124,157L121,149L122,142L122,124L129,114L131,113L138,125L140,142L148,160L150,172L144,179L140,194L144,194L148,186L151,188L151,196L147,200L148,207L159,198L163,188L161,161L163,140L161,123L156,112L154,96L149,88L149,77L147,72L138,64L127,62L105,50L105,38L110,30L110,26L107,24L107,14L105,9L99,4Z","B":"M86,3L78,6L73,15L72,24L70,26L70,30L72,35L75,37L75,50L54,61L42,64L36,68L32,74L31,79L31,88L26,98L23,114L19,124L17,144L19,164L17,190L24,201L32,206L34,206L35,202L30,193L30,188L33,187L38,195L40,194L37,181L30,172L31,166L40,143L41,126L48,111L50,111L58,124L59,128L58,139L58,150L56,156L54,171L50,182L46,209L46,223L52,247L52,258L46,276L46,286L53,322L52,335L46,341L43,342L41,345L44,348L58,352L64,351L67,348L65,323L68,307L75,286L72,262L77,248L80,230L85,215L88,202L89,201L92,214L98,234L100,249L105,261L102,285L112,320L112,338L110,347L113,351L119,352L125,349L132,349L135,347L136,344L129,340L125,335L124,329L125,316L130,287L130,273L125,256L125,246L130,225L131,209L127,180L123,171L122,158L118,150L118,126L127,112L128,112L136,125L138,144L146,165L147,172L141,179L137,193L139,195L144,187L147,188L146,194L142,202L144,206L154,200L160,189L158,178L160,140L158,123L153,112L152,99L146,88L147,80L144,72L136,64L124,62L102,49L103,37L105,35L108,29L108,26L105,24L104,11L97,4Z"},"ic":{"Pectoraux":{"v":"F","vb":"32 10 120 138","d":"M131,86L129,80L125,75L120,69L113,64L107,59L105,54L103,58L104,64L98,66L94,69L88,69L84,66L79,64L69,64L62,70L56,76L52,83L52,86L56,95L61,100L67,102L75,103L87,98L88,97L91,92L92,92L94,96L99,100L108,103L117,102L122,100L127,95Z"},"Dos":{"v":"B","vb":"11 14 156 179","d":"M90,39L87,39L85,51L81,58L77,58L72,53L68,52L53,61L55,66L62,70L63,72L53,81L47,83L49,110L58,126L60,127L68,145L69,146L69,148L75,152L80,155L86,164L88,169L96,157L101,152L107,149L107,146L109,145L117,127L118,127L128,110L130,88L130,84L123,80L114,72L115,70L122,66L124,61L114,55L106,51L106,53L100,58L97,58L92,51Z"},"Épaules":{"v":"F","vb":"4 -21 174 200","d":"M114,64L126,75L129,80L132,87L140,92L144,96L146,96L149,86L149,77L146,70L142,66L137,63L132,62L121,62ZM69,64L56,61L50,62L41,66L36,71L33,80L34,88L34,88L37,96L39,97L42,92L51,86L56,76L62,69Z"},"Biceps":{"v":"F","vb":"6 9 171 197","d":"M132,87L127,95L131,113L138,124L145,129L146,129L148,123L147,122L148,114L143,96L140,92ZM51,86L42,92L39,96L35,115L36,122L34,123L36,129L38,128L45,124L52,113L56,95Z"},"Triceps":{"v":"B","vb":"-19 -8 215 247","d":"M130,83L130,91L129,97L128,111L131,119L136,126L136,135L138,146L160,147L158,124L153,112L152,101L149,93L146,88L141,85ZM47,83L39,84L34,86L31,88L27,94L25,102L23,114L19,124L17,147L38,146L39,145L40,138L41,126L45,120L49,111Z"},"Quadriceps":{"v":"F","vb":"28 134 128 147","d":"M116,157L111,162L110,170L102,199L100,212L99,230L101,243L104,252L111,256L118,257L122,256L128,253L128,242L134,223L134,210L131,192L130,192L121,174L117,166ZM67,157L65,166L57,184L56,186L53,190L52,191L49,204L49,218L50,225L55,242L55,254L62,257L71,258L78,254L80,247L83,229L83,215L80,198L73,171L72,161Z"},"Ischios":{"v":"B","vb":"25 150 128 147","d":"M50,186L46,205L46,220L52,242L52,254L56,251L62,242L64,242L66,248L68,251L71,257L72,260L73,261L77,248L80,230L85,215L88,201L89,202L91,213L97,230L99,246L102,256L103,255L100,236L100,230L102,231L106,256L109,251L110,235L112,235L114,241L121,251L125,254L126,241L130,225L131,218L131,205L128,189L125,189L123,191L120,191L119,206L118,206L112,197L102,196L93,192L89,187L84,191L75,196L65,197L59,206L58,206L56,189L54,188L51,186Z"},"Fessiers":{"v":"B","vb":"30 111 117 135","d":"M58,150L56,156L54,171L50,186L57,189L58,206L65,197L75,196L84,191L88,187L89,187L93,191L102,196L112,197L119,207L120,191L123,191L125,189L128,188L127,180L123,171L122,158L118,150L109,149L103,151L97,157L89,168L88,168L80,157L75,152L69,149Z"},"Mollets":{"v":"B","vb":"25 192 126 145","d":"M56,252L53,254L52,254L51,259L47,271L46,286L48,294L49,294L53,296L56,296L61,292L62,292L63,296L66,298L71,299L74,289L75,281L72,265L73,261L71,260L71,257L69,254L66,259L64,266L63,266L61,257L59,254ZM101,230L100,236L103,253L103,257L105,261L102,278L102,285L104,294L106,299L112,298L115,292L117,292L121,296L124,296L130,293L131,281L130,273L125,254L124,254L121,252L120,252L116,257L115,265L113,265L109,254L108,254L107,256L105,255L104,240Z"},"Abdos":{"v":"F","vb":"32 72 118 135","d":"M56,95L52,112L60,122L61,127L60,143L62,150L61,152L68,157L78,168L82,174L83,181L86,186L89,188L93,189L97,185L101,174L108,164L115,157L122,152L121,149L122,142L122,127L123,122L130,112L128,96L127,96L122,100L117,102L107,103L96,99L94,96L91,91L89,97L86,99L76,103L69,103L62,101Z"}}};
+function muscleIcon(g) {
+  const ic = MICONS.ic[g]; if (!ic) return null;
+  if (!document.getElementById('mico-sprite')) {
+    const sp = document.createElement('div'); sp.id = 'mico-sprite'; sp.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+    sp.innerHTML = '<svg width="0" height="0"><defs><path id="mb-F" d="' + MICONS.sil.F + '"/><path id="mb-B" d="' + MICONS.sil.B + '"/></defs></svg>';
+    document.body.appendChild(sp);
+  }
+  const e = h('span', { class: 'mico', style: '--gc:' + gcolor(g), 'aria-hidden': 'true' });
+  e.innerHTML = '<svg viewBox="' + ic.vb + '"><use href="#mb-' + ic.v + '" class="msil"/><path d="' + ic.d + '" class="mzn"/></svg>';
+  return e;
+}
 function pickerGroups(list, rows, onPick) {
   list.innerHTML = '';
   let last = null;
@@ -1657,7 +1670,7 @@ function pickerGroups(list, rows, onPick) {
     const g = e.groupe || 'Autre';
     if (g !== last) { last = g; list.append(h('div', { class: 'gtitle', style: '--gc:' + gcolor(g) }, h('span', { class: 'gdot' }), h('span', { text: g }))); }
     list.append(h('div', { class: 'item exi', style: '--gc:' + gcolor(g), onclick: function () { onPick(e); } },
-      h('span', {}, exLabel(e.nom)), e.principal === 'oui' ? h('span', { class: 'small', style: 'color:var(--warn)', text: '★' }) : null));
+      h('span', { class: 'exn' }, muscleIcon(g), h('span', {}, exLabel(e.nom))), e.principal === 'oui' ? h('span', { class: 'small', style: 'color:var(--warn)', text: '★' }) : null));
   });
 }
 /* Selecteur d'exercice reutilisable : recherche + creation d'un nouvel exercice sans quitter la seance */
@@ -1992,7 +2005,7 @@ function tabExercises() {
         const body = h('div', { class: 'list exl gbody' });
         by[g].forEach(function (e) {
           body.append(h('div', { class: 'item exi', onclick: function () { exerciseForm(e); } },
-            h('span', {}, exLabel(e.nom), e.principal === 'oui' ? h('span', { style: 'color:var(--warn)', text: ' ★' }) : null),
+            h('span', { class: 'exn' }, muscleIcon(g), h('span', {}, exLabel(e.nom), e.principal === 'oui' ? h('span', { style: 'color:var(--warn)', text: ' ★' }) : null)),
             h('span', { class: 'small muted', text: e.type === 'poids_du_corps' ? 'PdC' : '' })));
         });
         gc.append(body);
