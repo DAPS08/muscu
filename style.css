@@ -345,3 +345,25 @@ html[data-mode=light] .chartbox{background:#fff}
 .chartbox{box-sizing:border-box}
 .qbtn .ql{font-size:.88rem;padding-right:2px}
 .card.sc>.chart{width:auto}
+
+/* --- v1.14 : ecran de seance plus sage (option A), numeros de serie en pastille, outils de carte --- */
+.screen:has(#cards){--accent-glow:color-mix(in srgb,var(--accent) 9%,transparent)}
+.screen:has(#cards) .btn.primary{filter:saturate(.62) brightness(.93);box-shadow:none}
+.screen:has(#cards) .btn.ghost{border-color:color-mix(in srgb,var(--accent) 22%,var(--line));background:var(--card2)}
+.card.gc{position:relative;border-left-color:color-mix(in srgb,var(--gc) 50%,#556)}
+.card.gc .gtag{color:color-mix(in srgb,var(--gc) 62%,#9aa3b2)}
+.card.gc .gdot{opacity:.65}
+.card.gc>h2{padding-right:92px}
+.ctools{position:absolute;top:6px;right:6px;display:flex;gap:2px}
+.ctools .ct{font-size:1.2rem;background:none;border:0;color:var(--muted);opacity:.55;font-size:.78rem;width:30px;height:28px;border-radius:8px;cursor:pointer;padding:0}
+.ctools .ct:active{background:var(--card2);opacity:1}
+.sn{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;font-weight:800;font-size:.88rem;background:color-mix(in srgb,var(--accent) 26%,var(--card));color:var(--tx,#fff);border:1.5px solid color-mix(in srgb,var(--accent) 60%,transparent)}
+.sn.w{font-size:.72rem;letter-spacing:-.3px}
+.sn.dn{width:26px;height:26px;background:color-mix(in srgb,var(--warn) 18%,var(--card));border-color:color-mix(in srgb,var(--warn) 55%,transparent);font-size:.78rem}
+.sn.next{background:transparent;border-style:dashed;color:var(--accent)}
+.setline{margin:6px 0;padding:7px 10px;border:1px solid var(--line);font-weight:600}
+.setline.drop{margin-left:26px;border-left:3px solid color-mix(in srgb,var(--warn) 55%,transparent)}
+.setline.ss{border-left:3px solid color-mix(in srgb,var(--accent) 65%,transparent)}
+.sslink{color:var(--accent);font-size:.8rem;font-weight:600;opacity:.9}
+.nextrow{display:flex;align-items:center;gap:8px;margin:10px 0 2px}
+.stagn{margin:6px 0;padding:7px 10px;border-radius:10px;font-size:.82rem;background:color-mix(in srgb,var(--warn) 12%,var(--card2));color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 30%,transparent)}

@@ -47,7 +47,7 @@ function dayKey(s) { return String(s || '').toLowerCase().normalize('NFD').repla
 const DAYS = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
 const DAY_NAMES = { lun: 'Lundi', mar: 'Mardi', mer: 'Mercredi', jeu: 'Jeudi', ven: 'Vendredi', sam: 'Samedi', dim: 'Dimanche' };
 const GROUPES = ['Pectoraux', 'Dos', 'Épaules', 'Biceps', 'Triceps', 'Quadriceps', 'Ischios', 'Fessiers', 'Mollets', 'Abdos', 'Autre'];
-const VERSION = '1.13.0', VERSION_DATE = '27/11/2026';
+const VERSION = '1.14.0', VERSION_DATE = '29/11/2026';
 const GROUP_COLORS = { 'Pectoraux': '#ef6f6c', 'Dos': '#5b9dff', 'Épaules': '#f5a35b', 'Biceps': '#3ddc97', 'Triceps': '#b18cff', 'Quadriceps': '#4fd1d9', 'Ischios': '#e4c44f', 'Fessiers': '#ff8fc2', 'Mollets': '#8fbf5b', 'Abdos': '#a8b3c7', 'Autre': '#7d8596' };
 function gcolor(g) { return GROUP_COLORS[g] || GROUP_COLORS['Autre']; }
 const THEMES = [['vert', 'Vert', '#3ddc97'], ['bleu', 'Bleu', '#5b9dff'], ['orange', 'Orange', '#ffa24d'], ['violet', 'Violet', '#b18cff'], ['rose', 'Rose', '#ff7eb6'], ['jaune', 'Jaune', '#f2cf4a']];
@@ -1479,10 +1479,19 @@ function card(exId) {
   const d = getDraft(exId);
   const el = h('div', { class: 'card gc', id: 'card-' + exId, style: '--gc:' + gcolor(ex.groupe) });
   if (ex.groupe) el.append(h('div', { class: 'gtag' }, h('span', { class: 'gdot' }), h('span', { text: ex.groupe })));
+  const ai = A.exercises.indexOf(exId);
+  el.append(h('div', { class: 'ctools' },
+    ai > 0 ? h('button', { class: 'ct', title: 'Monter', text: '▲', onclick: function () { moveEx(exId, -1); } }) : null,
+    ai < A.exercises.length - 1 ? h('button', { class: 'ct', title: 'Descendre', text: '▼', onclick: function () { moveEx(exId, 1); } }) : null,
+    h('button', { class: 'ct', title: 'Retirer de la séance', text: '×', onclick: function () { removeEx(exId); } })));
   let target = '';
   if (plan) { const a = num(plan.rmin), b = num(plan.rmax); target = plan.series + ' × ' + (a === b || !b ? a : a + '-' + b); }
   el.append(h('h2', {}, h('span', { text: ex.nom }), h('span', { class: 'small muted', text: target })));
 
+  if ((S.data.history.stagn || []).indexOf(exId) >= 0) {
+    const pas = num(ex.pas) || 2.5;
+    el.append(h('div', { class: 'stagn', text: 'Stagne depuis ' + setting('stagnation_semaines', 4) + ' sem. · pistes : +' + fmtN(pas) + ' kg, +1 rép. sur chaque série, ou une série de plus.' }));
+  }
   if (last) {
     const chips = h('div', { class: 'chips' });
     groupSets(last.sets).forEach(function (g) { chips.append(h('span', { class: 'chip', text: fmtGroup(ex, g) })); });
@@ -1498,9 +1507,13 @@ function card(exId) {
   }
 
   sets.forEach(function (s) {
-    el.append(h('div', { class: 'setline' + (s.ordre > 1 ? ' drop' : '') },
-      h('span', { class: 'small muted', text: s.ordre > 1 ? '↳' : '#' + s.numero }),
-      h('span', { class: 'grow', text: fmtSet(ex, s.charge, s.reps, s.type) + (s.note ? ' 💬' : '') }),
+    const ss = typeof s.groupe === 'string' && s.groupe.indexOf('ss_') === 0;
+    const partner = ss ? A.sets.filter(function (x) { return x.id === s.groupe.slice(3); })[0] : null;
+    const badge = s.type === 'test_1RM' ? '1RM' : s.ordre > 1 ? s.numero + 'abcdefgh'.charAt(s.ordre - 2) : String(s.numero);
+    el.append(h('div', { class: 'setline' + (s.ordre > 1 ? ' drop' : '') + (ss ? ' ss' : '') },
+      h('span', { class: 'sn' + (s.ordre > 1 ? ' dn' : '') + (badge.length > 2 ? ' w' : ''), text: badge }),
+      h('span', { class: 'grow' }, fmtSet(ex, s.charge, s.reps, s.type) + (s.note ? ' 💬' : ''),
+        ss ? h('span', { class: 'sslink', text: ' ⇄ ' + (partner ? exName(partner.ex) : 'superset') }) : null),
       h('button', { class: 'x', title: 'Note', text: '✎', onclick: function () { editSetNote(s); } }),
       h('button', { class: 'x', title: 'Supprimer', text: '✕', onclick: function () { deleteSet(s); } })));
   });
@@ -1510,6 +1523,7 @@ function card(exId) {
   const cIn = h('input', { type: 'text', inputmode: 'decimal', value: d.charge, oninput: function (e) { d.charge = e.target.value; } });
   const rIn = h('input', { type: 'text', inputmode: 'numeric', value: d.reps, disabled: isTest, oninput: function (e) { d.reps = e.target.value; } });
   const lbl = isTest ? 'Test 1RM' : isDrop ? 'Drop ' + (d.ordre - 1) : 'Série ' + d.numero;
+  el.append(h('div', { class: 'nextrow' }, h('span', { class: 'sn next', text: isTest ? '1RM' : isDrop ? d.numero + 'abcdefgh'.charAt(d.ordre - 2) : String(d.numero) }), h('span', { class: 'small muted', text: 'en cours' })));
   const entry = h('div', { class: 'entry' },
     h('div', {}, h('label', { text: bw ? 'Charge ajoutée (kg)' : 'Charge (kg)' }), cIn),
     bw ? h('button', { class: 'btn small ghost', text: '±', onclick: function () { const v = num(cIn.value) || 0; d.charge = fmtN(-v); cIn.value = d.charge; } }) : null,
@@ -1519,6 +1533,7 @@ function card(exId) {
 
   const sub = h('div', { class: 'sub' });
   if (sets.length && !isTest && !isDrop) sub.append(h('button', { class: 'btn small ghost', text: '↧ Drop', onclick: function () { startDrop(exId); } }));
+  if (sets.length && !isTest && !isDrop) sub.append(h('button', { class: 'btn small ghost', text: '⇄ Superset', onclick: function () { startSuperset(exId); } }));
   if (isDrop || isTest) sub.append(h('button', { class: 'btn small ghost', text: 'Annuler', onclick: function () { delete S.drafts[exId]; replaceCard(exId); } }));
   if (!isTest) sub.append(h('button', { class: 'btn small ghost', text: '1RM', onclick: function () { startTest(exId); } }));
   if (!S.active.past) sub.append(h('button', { class: 'btn small ghost', text: '⏱ Repos', onclick: function () { startRest(exId); } }));
@@ -1546,6 +1561,11 @@ function validateSet(exId) {
   delete S.drafts[exId];
   replaceCard(exId);
   tick();
+  if (typeof set.groupe === 'string' && set.groupe.indexOf('ss_') === 0) {
+    const pa = A.sets.filter(function (x) { return x.id === set.groupe.slice(3); })[0];
+    const pc = pa && $('card-' + pa.ex);
+    if (pc && pc.scrollIntoView) pc.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
 function setRow(s) {
   return { id: s.id, seance: S.active ? S.active.id : s.seance, exercice: s.ex, numero: s.numero, type: s.type, groupe: s.groupe, ordre: s.ordre, charge: s.charge, reps: s.reps, ts: s.ts, note: s.note || '' };
@@ -1562,6 +1582,55 @@ function startDrop(exId) {
   else target = stepRound(ex, l.charge * (1 - pct));
   S.drafts[exId] = { charge: fmtN(target), reps: '', numero: l.numero, ordre: l.ordre + 1, groupe: l.groupe, type: 'travail', hint: 'Drop : charge réduite d\'environ ' + Math.round(pct * 100) + ' %' };
   replaceCard(exId); tick();
+}
+function redrawCards() {
+  const A = S.active, list = $('cards');
+  if (!list) { render(); return; }
+  list.innerHTML = '';
+  A.exercises.forEach(function (id) { list.append(card(id)); });
+}
+function moveEx(exId, dir) {
+  const A = S.active, i = A.exercises.indexOf(exId), j = i + dir;
+  if (i < 0 || j < 0 || j >= A.exercises.length) return;
+  A.exercises[i] = A.exercises[j]; A.exercises[j] = exId;
+  persistActive(); redrawCards();
+  const c = $('card-' + exId); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'center' });
+}
+function removeEx(exId) {
+  const A = S.active, mine = A.sets.filter(function (x) { return x.ex === exId; });
+  const msg = mine.length ? 'Retirer « ' + exName(exId) + ' » ? Ses ' + mine.length + ' série' + (mine.length > 1 ? 's' : '') + ' enregistrée' + (mine.length > 1 ? 's' : '') + ' seront supprimées.' : 'Retirer « ' + exName(exId) + ' » de la séance ?';
+  if (!confirm(msg)) return;
+  mine.forEach(function (x) { enqueue({ action: 'deleteSet', id: x.id }); });
+  A.sets = A.sets.filter(function (x) { return x.ex !== exId; });
+  A.exercises = A.exercises.filter(function (x) { return x !== exId; });
+  delete S.drafts[exId];
+  persistActive(); redrawCards(); tick();
+}
+function startSuperset(exId) {
+  const A = S.active, mine = A.sets.filter(function (x) { return x.ex === exId; }), l = mine[mine.length - 1];
+  if (!l) return;
+  const search = h('input', { type: 'text', placeholder: 'Rechercher un exercice' });
+  const list = h('div', { class: 'list exl' });
+  function fill() {
+    list.innerHTML = '';
+    const q = norm(search.value);
+    pickerGroups(list, exList().filter(function (e) { return e.id !== exId && (!q || norm(e.nom).indexOf(q) >= 0); }), function (e) {
+      closeModal();
+      A.exercises = A.exercises.filter(function (x) { return x !== e.id; });
+      A.exercises.splice(A.exercises.indexOf(exId) + 1, 0, e.id);
+      A.restStart = null;
+      const d = prefill(e.id);
+      d.groupe = 'ss_' + l.id;
+      d.hint = '⇄ Superset avec ' + exName(exId) + ' : enchaîne sans repos, puis reviens à ' + exName(exId) + '.';
+      S.drafts[e.id] = d;
+      persistActive(); redrawCards(); tick();
+      const c = $('card-' + e.id); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    if (!list.children.length) list.append(h('p', { class: 'muted', text: 'Aucun exercice.' }));
+  }
+  search.addEventListener('input', fill); fill();
+  openModal(h('div', {}, h('h2', { text: 'Superset avec ' + exName(exId) }),
+    h('p', { class: 'small muted', text: 'Choisis l\'exercice à enchaîner juste après. Sa série compte pour son propre exercice.' }), search, list));
 }
 function startTest(exId) {
   const b = S.data.history.best[exId];
